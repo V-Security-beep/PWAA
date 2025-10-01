@@ -1,4 +1,4 @@
-# PWAA Flow + Client Integration — One-Pager
+# PWAA Flow + Client Integration
 
 ## 1) Architecture Sketch (components)
 ```
