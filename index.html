@@ -1,0 +1,34 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>PWAA Negotiation Prototype</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <h1>PWAA Negotiation Prototype</h1>
+  <p>
+    Demonstrates a client-side Memento aggregation flow passing through a PWAA gateway:
+    consent prompts, fake sign-in token, per-archive statuses, timeouts, and cancel.
+  </p>
+
+  <div class="controls">
+    <button id="run-mock">Run Demo (Mock)</button>
+    <button id="run-real">Run Real (Archives)</button>
+    <button id="cancel-all" disabled>Cancel All</button>
+    <label><input type="checkbox" id="auto-consent"> Auto-consent</label>
+    <label><input type="checkbox" id="auto-signin"> Auto sign-in (token)</label>
+  </div>
+
+  <h3>Negotiation Panel</h3>
+  <div id="panel" class="panel"></div>
+
+  <h3>Results (stream as each archive finishes)</h3>
+  <div id="results" class="results"></div>
+
+  <script type="module">
+    import { setupApp } from "./app.js";
+    setupApp();
+  </script>
+</body>
+</html>
