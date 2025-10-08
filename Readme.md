@@ -1,121 +1,176 @@
-# PWAA Flow + Client Integration
+#  PWAA Negotiation Prototype  
 
-## 1) Architecture Sketch (components)
-```
-+-------------------+         +---------------------+         +------------------+
-|       User        | <-----> |  Client Aggregator  | <-----> |  Public Archives |
-| (Browser + UI)    |         |   (Mink-like CSA)   |         |   (P1..Pn)       |
-+-------------------+         +----------+----------+         +---------+--------+
-                                          |                              |
-                                          |                              |
-                                          v                              v
-                                  +-------+--------+           +---------+--------+
-                                  |  Private Archive| <------> |    PWAA @ URI-P  |
-                                  |     (Pr1)       | 401 + P  | (AuthZ Server)   |
-                                  +-----------------+  (auth)  +------------------+
-```
-**Roles**
-- **User**: initiates capture lookup for a URI-R.
-- **Client Aggregator (CSA)**: queries archives; merges TimeMaps/StarMaps; manages UI and auth prompts.
-- **Public Archives (P1..Pn)**: respond freely with captures.
-- **Private Archive (Pr1)**: protects private/personal captures; challenges unauthenticated requests.
-- **PWAA (URI-P)**: issues, validates, and revokes tokens; encodes access profiles/scopes.
+**Demonstrates a client-side Memento aggregation flow passing through a Private Web Archive Adapter (PWAA)**  
+
+This prototype shows how a PWAA gateway can:
+- Intercept archive requests  
+- Ask for user **consent** and **credentials**  
+- Handle **timeouts** and **cancel** actions  
+- **Stream results** as archives respond  
 
 ---
 
-## 2) End-to-end Flow (sequence)
+##  Project Structure
 ```
-User            CSA (Client)        Public Archives       Private Archive (Pr1)         PWAA (URI-P)
- |                   |                    |                        |                        |
- | 1. Search URI-R   |                    |                        |                        |
- |------------------>| 2. Query P1..Pn    |--> mementos ---------->|                        |
- |                   | 3. Query Pr1       |                        |-- 401 + URI-P -------->|
- |                   |<-- pub results ----|                        |                        |
- | 4. UI: "Pr1 needs auth via PWAA"       |                        |                        |
- |<------------------|                    |                        |                        |
- | 5. Login/Grant at PWAA (popup/redirect)|                        |                        |-- verify creds
- |------------------>|--------------------|------------------------|----------------------->|
- |                   | 6. Receive token   |                        |                        |
- |<------------------|<--------------------------------------------- token ------------------|
- | 7. Retry Pr1 with token                |                        |<-- token --------------|
- |------------------>|--------------------|------------------------|--> mementos -----------|
- | 8. Merge & label results (StarMap/TimeMap)
- | 9. Show combined timeline + privacy badges
+pwaa-prototype/
+│
+├── index.html             # Main UI
+├── style.css              # Layout and colors
+├── app.js                 # Entry point (mock vs real mode)
+├── pwaa-gateway.js        # PWAA request gateway
+├── policy.js              # Access policy definitions
+├── ui.js                  # Negotiation panel logic
+└── README.md              # Documentation (this file)
 ```
-
-**Key behaviors**
-- Public results stream immediately; private results appear only after PWAA auth.
-- Tokens stored in session (not persistently); revocable/short-lived.
-- No pre-auth leakage from Pr1 (only 401 + `authorization_uri`).
 
 ---
 
-## 3) Token & Policy (at a glance)
-- **Token**: JWT (or opaque) with claims: `sub`, `aud` (archive), `scope` (profiles), optional `allow` (URI-R patterns), `exp`.
-- **Profiles** examples:
-  - `profile:guest_min` → public only
-  - `profile:student_private` → private course/wiki + public
-  - `profile:pi_private` → all private + public
-- **Introspection**: Pr1 may call PWAA `/introspect` to validate tokens.
+##  Setup Instructions
+
+### 1️ Clone or open in VS Code
+```bash
+git clone <your_repo_link>
+cd pwaa-prototype
+```
+
+### 2️⃣ Run a local web server  
+Open terminal in the folder and run one of these:
+
+#### Option A — VS Code Live Server (Recommended)
+Click **“Go Live”** at the bottom bar.  
+It should open:  
+👉 `http://127.0.0.1:5500/pwaa-prototype/index.html`
+
+#### Option B — Python simple server
+```bash
+python3 -m http.server 5500
+```
+Then open:  
+👉 `http://localhost:5500`
 
 ---
 
-## 4) Mini README Outline
+## 🧠 Run Modes
 
-### Title
-**PWAA Demo: Private Archive Negotiation with a Client-Side Aggregator**
+### 🔹 **Mock Mode**
+For a fully offline demo — no network or proxy needed.
 
-### Overview
-Short demo showing how a client-side aggregator (CSA) merges **public** captures immediately and reveals **private** captures only after a PWAA-driven token exchange.
+Click: **Run Demo (Mock)**
 
-### Repository Structure
-```
-/ corpus/               # WARCs + CDXJ + manifest.json (tiers: public/private/personal)
-/ pwaa/                 # PWAA mock (authorize/token/introspect, JWT signing keys)
-/ private-archive/      # Pr1 mock server (401 challenge + token validation)
-/ public-archives/      # simple stubs or passthroughs for public captures
-/ client/               # CSA (Mink-like) with UI: progress, auth prompt, badges
-/ docs/                 # diagrams, sequence charts, evaluation notes
-```
+This simulates:
+- `public-fast` → instant success  
+- `public-slow` → delayed success  
+- `private` → asks for consent + fake sign-in token  
 
-### Setup
-- Prereqs: Node 18+/Python 3.10+ (pick one stack), npm/pip, OpenSSL for keygen.
-- Environment: `.env` for PWAA issuer/audience, key paths, Pr1 base URL.
-- Generate keys: `make keys` (or script) → JWKS + PEM.
-
-### Run (local dev)
-1. `pnpm i && pnpm -r start` (or `docker compose up`) to boot **PWAA**, **Pr1**, **CSA**.
-2. Load the CSA (if extension) or open `client/index.html` (if web app).
-3. In the UI, enter a **URI-R** from the corpus manifest and click **Fetch**.
-
-### Demo Walkthrough
-1. Watch public results stream in (badges: **Public**).
-2. See banner: *“Private archive requires authentication via PWAA.”*
-3. Click **Connect PWAA** → complete login → token issued.
-4. Private results appear (badges: **Private** / **Personal**), merged chronologically.
-5. Use **Disconnect** to clear token and observe private results disappear on refresh.
-
-### Evaluation Guide
-- **Correctness**: Private captures absent before auth; present after.
-- **Latency**: TTFB (public), added auth round-trip, total time.
-- **Completeness**: fraction of private mementos retrieved post-auth.
-- **Resilience**: slow/down archives don’t block UI; partial results visible.
-- **Privacy**: pre-auth reveals no counts/URIs from Pr1; logs scrubbed of tokens.
-
-### Security Notes
-- Tokens: short-lived; stored in session; never in URLs or persistent storage.
-- CORS/redirects: use same-site dev setup or explicit redirect URIs.
-- Revocation: support key rotation and `/introspect` checks in Pr1.
-
-### Future Work
-- StarGate for multi-dimensional negotiation (privacy, status=200, mime, etc.).
-- Multi-archive PWAA federation; user-managed archive selection.
-- Streaming TimeMaps; short-circuit slow archives; progress API.
+You can:
+- Deny or allow access  
+- Cancel individual archives or all at once  
+- See results stream in real time  
 
 ---
 
-## 5) Talking Points (for the live demo)
-- “Public appears immediately; private appears **only after** PWAA auth.”
-- “Tokens carry **profiles**; different users see different subsets—no re-login.”
-- “No metadata leakage before auth; 401 only discloses the PWAA endpoint.”
+### 🔹 **Real Mode (Archives)**
+To connect to live Memento endpoints.
 
+⚠️ Because of browser CORS, you need a **local proxy**.
+
+#### Step 1 — Install the proxy
+```bash
+npm install -g local-cors-proxy
+```
+
+#### Step 2 — Start two proxies in separate terminals
+
+**For Internet Archive**
+```bash
+npx local-cors-proxy --proxyUrl https://web.archive.org --port 8010
+```
+
+**For Arquivo.pt**
+```bash
+npx local-cors-proxy --proxyUrl https://arquivo.pt --port 8011
+```
+
+You’ll see messages like:
+```
+Proxy Active
+Proxy Url: https://web.archive.org
+To start using: http://localhost:8010/proxy
+```
+
+#### Step 3 — Run in browser
+Now click **Run Real (Archives)** in your app.  
+The browser will fetch from:
+```
+http://localhost:8010/proxy/web/timemap/json/https://drexel.edu
+http://localhost:8011/proxy/wayback/timemap/json?url=https%3A%2F%2Fdrexel.edu
+```
+
+You’ll see:
+- Partial results streaming in  
+- Errors (404, 451, CORS) handled gracefully  
+- UI stays responsive  
+
+---
+
+##  PWAA Flow
+1. **User click** triggers `pwaaFetch()` for each archive  
+2. **Policy check** → asks for consent / sign-in  
+3. **Fake token** used for “private” archives  
+4. **Timeout or cancel** handled per archive  
+5. **Results stream** to the Negotiation Panel  
+
+---
+
+##  Example Output
+**Mock mode**
+```
+public-fast: SUCCESS
+public-slow: SUCCESS
+private: SUCCESS (after consent)
+```
+
+**Real mode**
+```
+web.archive.org: Network error (CORS)
+arquivo.pt: SUCCESS (JSON TimeMap)
+```
+
+---
+
+##  Troubleshooting
+| Problem | Cause | Fix |
+|----------|--------|-----|
+| `CORS blocked` | Running without proxy | Start local-cors-proxy |
+| `404 (Not Found)` | Missing `/proxy/` prefix | Use `/proxy/wayback/...` |
+| `451 SecurityCompromiseError` | IA temporary block | Use different test URL (e.g., drexel.edu) |
+| Nothing loads | Didn’t run local server | Use Live Server or `python3 -m http.server` |
+
+---
+
+##  Next Steps
+- Add **real OAuth2 sign-in** instead of fake token  
+- Implement **policy presets** (e.g., Privacy-first, Speed-first)  
+- Add **short-circuiting**: stop slow archives after enough results  
+- Collect **latency + completeness metrics** for evaluation  
+
+---
+
+##  Demo Diagram
+*(placeholder — will be added as `pwaa-architecture-diagram.png`)*  
+```
+[Browser UI]
+     ↓
+[PWAA Gateway]
+     ↓
+[Local Proxy (CORS Safe)]
+     ↓
+[Archives: public/private]
+     ↓
+[Results stream → Negotiation Panel]
+```
+
+---
+
+**Author:** Vanshika Bongade  
+**Advisor:** Prof. Mat Kelly – Drexel University Web Science Lab  
